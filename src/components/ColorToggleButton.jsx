@@ -4,7 +4,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useStore } from '../store/useStore.jsx';
 
-export default function ColorToggleButton() {
+export default function ColorToggleButton({ darkMode = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const setTabChange = useStore(state => state.setTabChange);
@@ -35,19 +35,39 @@ export default function ColorToggleButton() {
 
   return (
     <ToggleButtonGroup
-      color="primary"
       value={alignment}
       exclusive
       onChange={handleChange}
       aria-label="Platform"
       sx={{
-        backgroundColor:'rgba(255, 255, 255, 0.29)',
-        borderRadius:0
+        bgcolor: darkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.02)',
+        borderRadius: 2,
+        border: darkMode ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(0, 0, 0, 0.06)',
+        '& .MuiToggleButton-root': {
+          fontFamily: 'Manrope, sans-serif',
+          fontWeight: 300,
+          fontSize: 13,
+          textTransform: 'lowercase',
+          color: darkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(0, 0, 0, 0.6)',
+          border: 'none',
+          px: 2.5,
+          py: 0.75,
+          '&.Mui-selected': {
+            bgcolor: darkMode ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.08)',
+            color: darkMode ? 'rgba(255, 255, 255, 0.95)' : 'rgba(0, 0, 0, 0.9)',
+            '&:hover': {
+              bgcolor: darkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.12)'
+            }
+          },
+          '&:hover': {
+            bgcolor: darkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)'
+          }
+        }
       }}
     >
-      <ToggleButton value="charts" sx={{ fontFamily: 'manrope' }}>charts</ToggleButton>
-      <ToggleButton value="leaves" sx={{ fontFamily: 'manrope' }}>leaves</ToggleButton>
-      <ToggleButton value="health" sx={{ fontFamily: 'manrope' }}>health</ToggleButton>
+      <ToggleButton value="charts">charts</ToggleButton>
+      <ToggleButton value="leaves">leaves</ToggleButton>
+      <ToggleButton value="health">health</ToggleButton>
     </ToggleButtonGroup>
   );
 }

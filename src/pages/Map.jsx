@@ -1,135 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-    Box,
-    CssBaseline,
-    IconButton,
-    List,
-    ListItem,
-    ListItemButton,
-    Paper,
-    Tooltip,
-    Typography,
-    ThemeProvider,
-    createTheme,
-    Stack,
-    Container,
-    Grid,
-    TextField
-} from '@mui/material';
-import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import dayjs from 'dayjs';
-import axios from 'axios';
-import AppBarLayout from '../components/AppBar';
-import {
-    AppRegistration as AppRegistrationIcon,
-    AccountTree as AccountTreeIcon,
-    PrecisionManufacturing as PrecisionManufacturingIcon,
-    Leaderboard as LeaderboardIcon,
-    ThreeDRotation as ThreeDRotationIcon
-} from '@mui/icons-material';
-
-import GradientIcon from '@mui/icons-material/Gradient';
-import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
-
-
-import ColorToggleButton from '../components/ColorToggleButton';
-
-import ControlledAccordions from '../components/ControlledAccordion';
-import RightBar from '../components/RightBar';
-
+import React, { useState, useEffect, useCallback } from 'react';
+import { Box, Typography, ToggleButton, ToggleButtonGroup, LinearProgress, Button } from '@mui/material';
+import DateSelector from '../components/DateSelector';
 import { useStore } from '../store/useStore';
 import { useParams, useNavigate } from 'react-router-dom';
-
 import MapWithTiles from './MapWithTiles';
-
-const SidebarButton = ({ title, icon, link }) => (
-    <ListItem disablePadding>
-        <ListItemButton sx={{ justifyContent: 'center' }} href={link}>
-            <Tooltip title={title} placement='right'>
-                <IconButton
-                    aria-label={title}
-                    size='large'
-                    sx={{ borderRadius: '50%', border: '1px solid', borderColor: 'divider', boxShadow: 3 }}
-                >
-                    {icon}
-                </IconButton>
-            </Tooltip>
-        </ListItemButton>
-    </ListItem>
-);
-
-const SidebarContent = () => (
-    <List sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', pt: 2 }}>
-        {[
-            { title: 'OrthomosaicMap', icon: <GradientIcon />, link: '/orthomosaic' },
-            { title: 'Model', icon: <ThreeDRotationIcon />, link: '/model' },
-            { title: 'Report', icon: <AssessmentOutlinedIcon />, link: '/report-charts' },
-        ].map((item, index) => (
-            <SidebarButton key={index} {...item} />
-        ))}
-    </List>
-);
-
-const Counter = ({ endValue }) => {
-    const [count, setCount] = useState(0);
-
-
-    useEffect(() => {
-        let start = 0;
-        const duration = 500; // 1 second
-        const increment = endValue / (duration / 16);
-
-        const interval = setInterval(() => {
-            start += increment;
-            if (start >= endValue) {
-                setCount(endValue);
-                clearInterval(interval);
-            } else {
-                setCount(Math.ceil(start));
-            }
-        }, 16);
-
-        return () => clearInterval(interval);
-    }, [endValue]);
-
-    return <>{count}</>;
-};
-
-
-const TypingEffect = () => {
-  const targetText = "MAP";
-  const scrambledChars = "g3&";
-  const [displayText, setDisplayText] = useState(scrambledChars);
-
-  useEffect(() => {
-    let currentIndex = 0;
-    const interval = setInterval(() => {
-      setDisplayText((prevText) => {
-        const newText = prevText
-          .split("")
-          .map((char, index) => (index <= currentIndex ? targetText[index] : char))
-          .join("");
-        return newText;
-      });
-      currentIndex++;
-      if (currentIndex >= targetText.length) clearInterval(interval);
-    }, 30);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  return (
-    <Typography variant="h4" sx={{ fontFamily: "Manrope, sans-serif", fontWeight: 200 }}>
-      {displayText}
-    </Typography>
-  );
-};
+import LeafCardPopup from '../components/LeafCardPopup';
+import PageLayout from '../components/PageLayout';
+import { getKPIData } from '../utils/kpiUtils';
+import { ArrowForward } from '@mui/icons-material';
 
 export default function Map() {
-    const [darkMode, setDarkMode] = useState(false);
+    useEffect(() => { document.title = 'ICAERUS · Map'; }, []);
 
-    const [selectedImageId, setSelectedImageId] = useState(null); 
+    const darkMode = useStore(state => state.darkMode);
+    const [selectedImageId, setSelectedImageId] = useState(null);
+    const [popupOpen, setPopupOpen] = useState(false);
+    const [selectedMarker, setSelectedMarker] = useState(null);
 
     const { dateType } = useParams();
     const navigate = useNavigate();
@@ -138,108 +24,129 @@ export default function Map() {
     const setValue = useStore(state => state.setValue);
     const dateChange = useStore(state => state.dateChange);
     const selectedType = useStore(state => state.value);
-
-    // Ref to track initial render
-    const initialRender = useRef(true);
-
-    const theme = createTheme({
-        palette: {
-            mode: darkMode ? 'dark' : 'light',
-            primary: { main: darkMode ? '#BFBFBF' : '#020812' }
-        },
-        breakpoints: {
-            values: { xs: 0, sm: 834, md: 1080, lg: 1920, xl: 2060 }
-        }
-    });
+    const kpiData = getKPIData(dateChange);
 
     useEffect(() => {
         if (dateChange && selectedType) {
-          const formattedDate = dateChange.replaceAll('-', '').slice(2); // e.g. "2024-05-10" → "240510"
-          let tileId = `CROPPED_ORTHOMOSAIC_${formattedDate}`;
-      
-          if (selectedType === 'NDVI' || selectedType === 'NIR') {
-            tileId += `_${selectedType}`;
-          }
-      
-          setSelectedImageId(tileId);
-        }
-      }, [dateChange, selectedType]);
-
-    useEffect(() => {
-        if (dateType) {
-        const parts = dateType.split('-');
-        const type = parts.pop();       // RGB, NDVI, NIR
-        const date = parts.join('-');   // e.g., 2023-04-21
-    
-        if (!date || !['RGB', 'NDVI', 'NIR'].includes(type)) {
-            navigate('/orthomosaic/2023-04-21-RGB', { replace: true });
-        } else if (date !== dateChange || type !== selectedType) {
-            setDateChange(date);
-            setValue(type);
-        }
-        }
-        initialRender.current = false;
-    }, [dateType]);
-    
-    useEffect(() => {
-        if (!initialRender.current) {
-        const desiredUrl = `/orthomosaic/${dateChange}-${selectedType}`;
-        if (desiredUrl !== `/orthomosaic/${dateType}`) {
-            navigate(desiredUrl, { replace: true });
-        }
+            const formattedDate = dateChange.replaceAll('-', '').slice(2);
+            let tileId = `CROPPED_ORTHOMOSAIC_${formattedDate}`;
+            if (selectedType === 'NDVI' || selectedType === 'NIR') {
+                tileId += `_${selectedType}`;
+            }
+            setSelectedImageId(tileId);
         }
     }, [dateChange, selectedType]);
 
+    useEffect(() => {
+        if (dateType) {
+            const parts = dateType.split('-');
+            const type = parts.pop();
+            const date = parts.join('-');
 
-    console.log(selectedType, 'SelectedMap from MAP')
-    console.log(selectedImageId, 'SelectedImageID')
+            if (!date || !['RGB', 'NDVI', 'NIR'].includes(type)) {
+                navigate('/orthomosaic/2024-08-30-RGB', { replace: true });
+            } else if (date !== dateChange || type !== selectedType) {
+                setDateChange(date);
+                setValue(type);
+            }
+        }
+    }, [dateType, dateChange, selectedType, navigate, setDateChange, setValue]);
 
+    const handleMarkerClick = useCallback((markerName, coords) => {
+        setSelectedMarker({ name: markerName, coords });
+        setPopupOpen(true);
+    }, []);
 
+    const handleClosePopup = () => {
+        setPopupOpen(false);
+        setSelectedMarker(null);
+    };
 
-
+    const handleTypeChange = (_event, nextType) => {
+        if (!nextType) return;
+        navigate(`/orthomosaic/${dateChange}-${nextType}`, { replace: true });
+    };
 
     return (
-        <ThemeProvider theme={theme}>
-            <LocalizationProvider dateAdapter={AdapterDayjs}>
-            <CssBaseline />
-                <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-                    <AppBarLayout darkMode={darkMode} setDarkMode={setDarkMode} />
-                    <Box sx={{ display: 'flex', flexGrow: 1, mt: 0 }}> {/* Ensure no gap */}
-                        <Box sx={{ width: 80, bgcolor: darkMode ? 'grey.900' : 'grey.100', display: 'flex', flexDirection: 'column', alignItems: 'center', py: 0, height: '100vh' }}>
-                            <SidebarContent />
-                        </Box>
-                        <Container disableGutters sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                            <Paper sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 3, borderRadius: 0, boxShadow: 3, mb: 0, border: '1px solid grey' }}>
-                                <Typography variant='h4' sx={{ fontFamily: 'Manrope, sans-serif', fontWeight: 200 }}><TypingEffect /></Typography>
-                                <Typography variant='h4' sx={{ fontFamily: 'Manrope, sans-serif', fontWeight: 200 }}>Leaves and Sensors</Typography>
-                            </Paper>
-                        <Box sx={{
-                            height: '78vh',
-                            overflowY: 'auto',
-                            overflowX: 'hidden',
-                            '&::-webkit-scrollbar': { width: '5px' },
-                            '&::-webkit-scrollbar-track': { backgroundColor: 'rgba(0,0,0,0.1)' },
-                            '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(200,200,200,1)' },
-                            borderRight:'1px solid grey',
-                            borderLeft:'1px solid grey'
-                        }}>
-                            <Box sx={{ height: '100%' }}>
-                                <MapWithTiles tileId={selectedImageId} darkMode={darkMode} />
-                            </Box>
-                        </Box>
-
-                        <div style={{position:'absolute', top:'25%', left:'6%', width:'19%', zIndex:999}}>
-                            <ControlledAccordions darkMode={darkMode} />
-                        </div>
-                        
-                        <div style={{position:'absolute', top:'40%', right:'2%', width:'8%', height:'500px', zIndex:999}}>
-                            <RightBar />
-                        </div>
-
-                        </Container>
-                    </Box>
+        <PageLayout>
+            <Box component="header" sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 1.5,
+                px: { xs: 2, md: 2.5 },
+                py: 1.25,
+                flexShrink: 0,
+                borderBottom: darkMode ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.08)',
+            }}>
+                <Box><Typography sx={{ fontWeight: 500, fontSize: 16 }}>Canyelles Vineyard</Typography><Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Flight overview · leaves and sensors</Typography></Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, ml: { sm: 'auto' }, flexWrap: 'wrap' }}>
+                    <ToggleButtonGroup size="small" exclusive value={selectedType} onChange={handleTypeChange} aria-label="Imagery layer" sx={{ bgcolor: 'action.hover', p: 0.5, borderRadius: 0, '& .MuiToggleButton-root': { border: 0, borderRadius: '0 !important', px: 1.5, py: 0.6, color: 'text.secondary', '&.Mui-selected': { bgcolor: 'background.paper', color: 'text.primary', boxShadow: 1 } } }}>
+                        <ToggleButton value="RGB">RGB</ToggleButton><ToggleButton value="NDVI">NDVI</ToggleButton><ToggleButton value="NIR">NIR</ToggleButton>
+                    </ToggleButtonGroup>
+                    <DateSelector darkMode={darkMode} setSelectedImageId={setSelectedImageId} />
                 </Box>
-            </LocalizationProvider>
-        </ThemeProvider>
+            </Box>
+
+            <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', position: 'relative', overflow: { xs: 'auto', md: 'hidden' } }}>
+              <Box sx={{ minHeight: { xs: 380, md: 0 }, position: 'relative' }}>
+                <MapWithTiles
+                    tileId={selectedImageId}
+                    darkMode={darkMode}
+                    onMarkerClick={handleMarkerClick}
+                />
+                <Box sx={{ position: 'absolute', left: 16, bottom: 16, zIndex: 5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1.25, px: 1.5, py: 1, fontSize: 12, color: 'text.secondary', boxShadow: 2 }}>{selectedType} · 19 observations</Box>
+              </Box>
+              <Box
+                  component="img"
+                  src="/icaerus-logo.png"
+                  alt=""
+                  aria-hidden="true"
+                  sx={{
+                      display: { xs: 'none', md: 'block' },
+                      position: 'absolute',
+                      top: '50%',
+                      right: 248,
+                      width: 28,
+                      height: 28,
+                      transform: 'translateY(-50%)',
+                      objectFit: 'contain',
+                      opacity: 0.55,
+                      filter: 'grayscale(1)',
+                      zIndex: 7,
+                      pointerEvents: 'none',
+                  }}
+              />
+              <Box component="aside" sx={{
+                  position: { xs: 'static', md: 'absolute' },
+                  top: { md: 0 },
+                  right: { md: 0 },
+                  zIndex: 6,
+                  width: { xs: '100%', md: 240 },
+                  maxHeight: { md: '100%' },
+                  bgcolor: 'transparent',
+                  backdropFilter: 'none',
+                  border: 0,
+                  p: 2,
+                  overflowY: 'auto',
+              }}>
+                <Typography sx={{ fontWeight: 500, fontSize: 15 }}>Field health</Typography>
+                <Typography sx={{ color: 'text.secondary', fontSize: 11, mb: 2 }}>Compared with the previous flight</Typography>
+                <Box sx={{ py: 1.5, borderTop: 1, borderColor: 'divider' }}><Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}><Typography sx={{ color: 'text.secondary', fontSize: 11 }}>Healthy canopy</Typography><Typography sx={{ fontWeight: 500, fontSize: 14 }}>{kpiData?.healthiness.value ?? 0}%</Typography></Box><LinearProgress variant="determinate" value={kpiData?.healthiness.value ?? 0} sx={{ height: 5, borderRadius: 0, bgcolor: 'action.hover' }} /></Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', py: 1.5, borderTop: 1, borderColor: 'divider' }}><Typography sx={{ color: 'text.secondary', fontSize: 11 }}>Disease risk</Typography><Typography sx={{ fontWeight: 500, fontSize: 14, color: 'warning.main' }}>{kpiData?.riskDisease.value ?? 0}%</Typography></Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', py: 1.5, borderTop: 1, borderColor: 'divider' }}><Typography sx={{ color: 'text.secondary', fontSize: 11 }}>Detected issues</Typography><Typography sx={{ fontWeight: 500, fontSize: 14 }}>{kpiData?.diseases.value ?? 0}</Typography></Box>
+                <Button fullWidth variant="contained" endIcon={<ArrowForward />} onClick={() => navigate('/insights')} sx={{ mt: 1.25, py: 0.9, fontSize: 12 }}>Review insights</Button>
+              </Box>
+            </Box>
+
+            <LeafCardPopup
+                open={popupOpen}
+                onClose={handleClosePopup}
+                markerName={selectedMarker?.name}
+                selectedDate={dateChange}
+                darkMode={darkMode}
+            />
+        </PageLayout>
     );
 }

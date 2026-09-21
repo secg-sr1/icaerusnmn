@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "survey:pointclouds": "node scripts/survey-pointclouds.mjs",
+    "survey:pointclouds:json": "node scripts/survey-pointclouds.mjs --json",
+    "convert:pcbin": "node scripts/convert-pointcloud-csv-to-pcbin.mjs"
   },
   "dependencies": {
     "@directus/sdk": "^17.0.2",

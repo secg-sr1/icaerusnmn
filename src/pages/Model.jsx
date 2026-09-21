@@ -1,133 +1,26 @@
-import React, { useState, useEffect } from 'react';
-import {
-    Box,
-    CssBaseline, 
-    IconButton, 
-    List,
-    ListItem, 
-    ListItemButton, 
-    Paper,
-    Tooltip,
-    Typography,
-    ThemeProvider,
-    createTheme,
-    Stack,
-    Container,
-    Grid,
-    TextField
-} from '@mui/material';
-import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import dayjs from 'dayjs';
-import AppBarLayout from '../components/AppBar';
-import {
-    AppRegistration as AppRegistrationIcon,
-    AccountTree as AccountTreeIcon,
-    PrecisionManufacturing as PrecisionManufacturingIcon,
-    Leaderboard as LeaderboardIcon,
-    ThreeDRotation as ThreeDRotationIcon
-} from '@mui/icons-material';
-
-
-import GradientIcon from '@mui/icons-material/Gradient';
-import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
-
-import ControlledAccordions from '../components/ControlledAccordion';
-import RightBar from '../components/RightBar';
-import { useParams, useNavigate } from 'react-router-dom'
+import React, { useState, useEffect, useCallback } from 'react';
+import { Box, ToggleButton, ToggleButtonGroup, Typography, LinearProgress, Button } from '@mui/material';
+import CameraControlPanel from '../components/CameraControlPanel';
+import SimulatorPanel from '../components/SimulatorPanel';
+import PathGeneratorPanel from '../components/PathGeneratorPanel';
+import TracePanel from '../components/TracePanel';
+import DateSelector from '../components/DateSelector';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-
-
-
+import LeafCardPopup from '../components/LeafCardPopup';
 import Scene from './Scene';
-
-const SidebarButton = ({ title, icon, link }) => (
-    <ListItem disablePadding>
-        <ListItemButton sx={{ justifyContent: 'center' }} href={link}>
-            <Tooltip title={title} placement='right'>
-                <IconButton
-                    aria-label={title}
-                    size='large'
-                    sx={{ borderRadius: '50%', border: '1px solid', borderColor: 'divider', boxShadow: 3 }}
-                >
-                    {icon}
-                </IconButton>
-            </Tooltip>
-        </ListItemButton>
-    </ListItem>
-);
-
-const SidebarContent = () => (
-    <List sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', pt: 2 }}>
-        {[
-            { title: 'Orthomosaic', icon: <GradientIcon />, link: '/orthomosaic' },
-            { title: 'Model', icon: <ThreeDRotationIcon />, link: '/model' },
-            { title: 'Report', icon: <AssessmentOutlinedIcon />, link: '/report-charts' },            
-        ].map((item, index) => (
-            <SidebarButton key={index} {...item} />
-        ))}
-    </List>
-);
-
-const Counter = ({ endValue }) => {
-    const [count, setCount] = useState(0);
-    
-    
-    useEffect(() => {
-        let start = 0;
-        const duration = 500; // 1 second
-        const increment = endValue / (duration / 16);
-        
-        const interval = setInterval(() => {
-            start += increment;
-            if (start >= endValue) {
-                setCount(endValue);
-                clearInterval(interval);
-            } else {
-                setCount(Math.ceil(start));
-            }
-        }, 16);
-        
-        return () => clearInterval(interval);
-    }, [endValue]);
-    
-    return <>{count}</>;
-};
-
-
-
-const TypingEffect = () => {
-  const targetText = "MODEL";
-  const scrambledChars = "%#$+%";
-  const [displayText, setDisplayText] = useState(scrambledChars);
-
-  useEffect(() => {
-    let currentIndex = 0;
-    const interval = setInterval(() => {
-      setDisplayText((prevText) => {
-        const newText = prevText
-          .split("")
-          .map((char, index) => (index <= currentIndex ? targetText[index] : char))
-          .join("");
-        return newText;
-      });
-      currentIndex++;
-      if (currentIndex >= targetText.length) clearInterval(interval);
-    }, 30);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  return (
-    <Typography variant="h4" sx={{ fontFamily: "Manrope, sans-serif", fontWeight: 200 }}>
-      {displayText}
-    </Typography>
-  );
-};
-
+import PageLayout from '../components/PageLayout';
+import { getKPIData } from '../utils/kpiUtils';
+import { ArrowForward } from '@mui/icons-material';
 
 export default function Model() {
-    const [darkMode, setDarkMode] = useState(false);
+    useEffect(() => { document.title = 'ICAERUS · 3D Model'; }, []);
+
+    const darkMode = useStore(state => state.darkMode);
+    const [popupOpen, setPopupOpen] = useState(false);
+    const [selectedMarker, setSelectedMarker] = useState(null);
+    const [cameraControls, setCameraControls] = useState(null);
+    const [simulatorPointCloud, setSimulatorPointCloud] = useState(null);
 
     const { dateType } = useParams();
     const navigate = useNavigate();
@@ -135,92 +28,249 @@ export default function Model() {
     const setValue = useStore(state => state.setValue);
     const dateChange = useStore(state => state.dateChange);
     const selectedType = useStore(state => state.value);
-
+    const kpiData = getKPIData(dateChange);
+    const setHighlightedMarkers = useStore(state => state.setHighlightedMarkers);
+    const showLabels = useStore(state => state.showLabels);
+    const setShowLabels = useStore(state => state.setShowLabels);
+    const showTrace = useStore(state => state.showTrace);
+    const setShowTrace = useStore(state => state.setShowTrace);
+    const setShowRecordedTrace = useStore(state => state.setShowRecordedTrace);
+    const showPlantLocator = useStore(state => state.showPlantLocator);
+    const setShowPlantLocator = useStore(state => state.setShowPlantLocator);
+    const showPlantDiseases = useStore(state => state.showPlantDiseases);
+    const setShowPlantDiseases = useStore(state => state.setShowPlantDiseases);
+    const showPlantRisk = useStore(state => state.showPlantRisk);
+    const setShowPlantRisk = useStore(state => state.setShowPlantRisk);
+    const analysisSummary = useStore(state => state.plantAnalysisSummary);
+    const showSimulator = useStore(state => state.showSimulator);
+    const setShowSimulator = useStore(state => state.setShowSimulator);
+    const resetSimulator = useStore(state => state.resetSimulator);
+    const setShowCameras = useStore(state => state.setShowCameras);
+    const showPathGenerator = useStore(state => state.showPathGenerator);
+    const setShowPathGenerator = useStore(state => state.setShowPathGenerator);
+    const resetPathGenerator = useStore(state => state.resetPathGenerator);
+    const resetTrace = useStore(state => state.resetTrace);
 
     useEffect(() => {
-        console.log('URL Param (dateType):', dateType);
-        console.log('Zustand:', dateChange, selectedType);
-      
         if (dateType) {
-          const parts = dateType.split('-');
-          const type = parts.pop();         // "RGB", "NDVI", or "NIR"
-          const date = parts.join('-');     // "2023-04-21"
-      
-          console.log('Parsed URL:', date, type);
-      
-          if (!date || !['RGB', 'NDVI', 'NIR'].includes(type)) {
-            console.log('Invalid URL params, navigating to default...');
-            navigate('/model/2023-04-21-RGB', { replace: true });
-          } else if (date !== dateChange || type !== selectedType) {
-            console.log('Updating Zustand from URL params...');
-            setDateChange(date);
-            setValue(type);
-          }
-        }
-      }, [dateType]);
-      
-      useEffect(() => {
-        const desiredUrl = `/model/${dateChange}-${selectedType}`;
-        if (desiredUrl !== `/model/${dateType}`) {
-          console.log('Navigating from Zustand state:', desiredUrl);
-          navigate(desiredUrl, { replace: true });
-        }
-      }, [dateChange, selectedType]);
+            const parts = dateType.split('-');
+            const type = parts.pop();
+            const date = parts.join('-');
 
+            if (!date || !['RGB', 'NDVI', 'NIR'].includes(type)) {
+                navigate('/model/2023-04-21-RGB', { replace: true });
+            } else if (date !== dateChange || type !== selectedType) {
+                setDateChange(date);
+                setValue(type);
+            }
+        }
+    }, [dateType, dateChange, navigate, selectedType, setDateChange, setValue]);
 
-    const theme = createTheme({
-        palette: {
-            mode: darkMode ? 'dark' : 'light',
-            primary: { main: darkMode ? '#BFBFBF' : '#020812' }
+    const handleMarkerClick = useCallback((markerName, coords) => {
+        setSelectedMarker({ name: markerName, coords });
+        setPopupOpen(true);
+        setHighlightedMarkers([markerName]);
+    }, [setHighlightedMarkers]);
+
+    const handleClosePopup = () => {
+        setPopupOpen(false);
+        setSelectedMarker(null);
+    };
+
+    const handleTypeChange = (_event, nextType) => {
+        if (!nextType) return;
+        navigate(`/model/${dateChange}-${nextType}`, { replace: true });
+    };
+
+    const togglePlantMode = (mode) => {
+        setShowPathGenerator(false);
+        if (showSimulator) {
+            setShowSimulator(false);
+            resetSimulator();
+        }
+        const nextLocator = mode === 'locator' ? !showPlantLocator : false;
+        const nextDiseases = mode === 'diseases' ? !showPlantDiseases : false;
+        const nextRisk = mode === 'risk' ? !showPlantRisk : false;
+        setShowPlantLocator(nextLocator);
+        setShowPlantDiseases(nextDiseases);
+        setShowPlantRisk(nextRisk);
+    };
+
+    const toggleTrace = () => {
+        const nextTrace = !showTrace;
+        if (showSimulator) {
+            setShowSimulator(false);
+            resetSimulator();
+        }
+        setShowPlantLocator(false);
+        setShowPlantDiseases(false);
+        setShowPlantRisk(false);
+        setShowCameras(false);
+        setShowPathGenerator(false);
+        setShowTrace(nextTrace);
+        if (nextTrace) {
+            resetTrace();
+        }
+    };
+
+    const togglePathGenerator = () => {
+        const nextPath = !showPathGenerator;
+        if (showSimulator) resetSimulator();
+        setShowSimulator(false);
+        setShowTrace(false);
+        setShowPlantLocator(false);
+        setShowPlantDiseases(false);
+        setShowPlantRisk(false);
+        setShowCameras(false);
+        setShowLabels(false);
+        setShowPathGenerator(nextPath);
+        if (nextPath) resetPathGenerator();
+    };
+
+    const toggleSimulator = () => {
+        const nextSimulator = !showSimulator;
+        setShowSimulator(nextSimulator);
+        setShowPlantLocator(false);
+        setShowPlantDiseases(false);
+        setShowPlantRisk(false);
+        setShowCameras(false);
+        setShowLabels(false);
+        setShowTrace(false);
+        setShowRecordedTrace(false);
+        setShowPathGenerator(false);
+        resetSimulator();
+    };
+
+    const toggleSx = {
+        border: 0,
+        borderRadius: '0 !important',
+        px: 1.25,
+        py: 0.65,
+        color: 'text.secondary',
+        fontSize: 11,
+        fontWeight: 500,
+        textTransform: 'none',
+        '&.Mui-selected': {
+            bgcolor: 'background.paper',
+            color: 'text.primary',
+            boxShadow: 1,
         },
-        breakpoints: {
-            values: { xs: 0, sm: 834, md: 1080, lg: 1920, xl: 2060 }
-        }
-    });
-
-    const data = [
-        { label: 'PROJECT PROCESS', value: 80 },
-        { label: 'SQM PRODUCED', value: 24 },
-        { label: 'SQM SHIPPED', value: 9 },
-        { label: 'MISSING SQM', value: 278 },
-        { label: 'KG SHIPPED', value: 164 }
-    ];
-
+    };
+    const analysisMode = showPlantRisk ? 'risk' : showPlantDiseases ? 'diseases' : showPlantLocator ? 'locator' : null;
+    const analysisLabels = analysisMode === 'diseases'
+        ? [{ key: 'healthy', label: 'Healthy', color: '#4f8a62' }, { key: 'low-iron', label: 'Low iron', color: '#8b9290' }, { key: 'mildew', label: 'Mildew', color: '#22b8c7' }]
+        : analysisMode === 'risk'
+            ? [{ key: 'healthy', label: 'Healthy', color: '#4f8a62' }, { key: 'risk', label: 'At risk', color: '#e58a2b' }]
+            : [{ key: 'healthy', label: 'Healthy', color: '#4f8a62' }, { key: 'diseased', label: 'Diseased', color: '#b34d4d' }];
 
     return (
-        <ThemeProvider theme={theme}>
-            <LocalizationProvider dateAdapter={AdapterDayjs}>
-            <CssBaseline />
-                <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-                    <AppBarLayout darkMode={darkMode} setDarkMode={setDarkMode} />
-                    <Box sx={{ display: 'flex', flexGrow: 1, mt: 0 }}> {/* Ensure no gap */}
-                        <Box sx={{ width: 80, bgcolor: darkMode ? 'grey.900' : 'grey.100', display: 'flex', flexDirection: 'column', alignItems: 'center', py: 0, height: '100vh' }}>
-                            <SidebarContent />
-                        </Box>
-                        <Container disableGutters sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                            <Paper sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 3, borderRadius: 0, boxShadow: 3, mb: 0, border: '1px solid grey' }}>
-                                <Typography variant='h4' sx={{ fontFamily: 'Manrope, sans-serif', fontWeight: 200 }}><TypingEffect /></Typography>
-                                <Typography variant='h4' sx={{ fontFamily: 'Manrope, sans-serif', fontWeight: 500 }}>{new Date().toLocaleDateString('en-GB')}</Typography>
-                            </Paper>
-
-
-
-                            <Grid item xs={12} sm={12} sx={{height:'100%', border: '1px solid grey' }}>
-                                <Scene darkmode={darkMode} />
-                            </Grid>
-
-
-                            <div style={{position:'absolute', top:'25%', left:'6%', width:'19%', zIndex:999}}>
-                                <ControlledAccordions darkMode={darkMode} />
-                            </div>
-
-                            <div style={{position:'absolute', top:'40%', right:'2%', width:'8%', height:'500px', zIndex:999}}>
-                                    <RightBar />
-                            </div>
-                        </Container>
-                    </Box>
+        <PageLayout>
+            <Box component="header" sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 1.25,
+                px: { xs: 2, md: 2.5 },
+                py: 1.25,
+                flexShrink: 0,
+                borderBottom: darkMode ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.08)',
+            }}>
+                <Box>
+                    <Typography sx={{ fontWeight: 500, fontSize: 16 }}>Canyelles Vineyard</Typography>
+                    <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>3D flight model · plant-level analysis</Typography>
                 </Box>
-            </LocalizationProvider>
-        </ThemeProvider>
+
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, ml: { md: 'auto' }, flexWrap: 'wrap' }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', bgcolor: 'action.hover', p: 0.5 }} aria-label="Model layers">
+                        <ToggleButton value="labels" selected={showLabels} onChange={() => setShowLabels(!showLabels)} sx={toggleSx}>Labels</ToggleButton>
+                        <ToggleButton value="trace" selected={showTrace} onChange={toggleTrace} sx={toggleSx}>Trace</ToggleButton>
+                        <ToggleButton value="path-generator" selected={showPathGenerator} onChange={togglePathGenerator} sx={toggleSx}>Path generator</ToggleButton>
+                        <ToggleButton value="locator" selected={showPlantLocator} onChange={() => togglePlantMode('locator')} sx={toggleSx}>Locator</ToggleButton>
+                        <ToggleButton value="diseases" selected={showPlantDiseases} onChange={() => togglePlantMode('diseases')} sx={toggleSx}>Diseases</ToggleButton>
+                        <ToggleButton value="risk" selected={showPlantRisk} onChange={() => togglePlantMode('risk')} sx={toggleSx}>Risk</ToggleButton>
+                        <ToggleButton value="simulator" selected={showSimulator} onChange={toggleSimulator} sx={toggleSx}>Simulator</ToggleButton>
+                    </Box>
+
+                    <ToggleButtonGroup
+                        size="small"
+                        exclusive
+                        value={selectedType}
+                        onChange={handleTypeChange}
+                        aria-label="Point-cloud imagery"
+                        sx={{ bgcolor: 'action.hover', p: 0.5, borderRadius: 0, '& .MuiToggleButton-root': { ...toggleSx, px: 1.5, fontSize: 12 } }}
+                    >
+                        <ToggleButton value="RGB">RGB</ToggleButton>
+                        <ToggleButton value="NDVI">NDVI</ToggleButton>
+                        <ToggleButton value="NIR">NIR</ToggleButton>
+                    </ToggleButtonGroup>
+
+                    <DateSelector darkMode={darkMode} />
+                </Box>
+            </Box>
+
+            <Box sx={{ flex: 1, minHeight: 0, position: 'relative', overflow: { xs: 'auto', md: 'hidden' } }}>
+                <Scene
+                    darkmode={darkMode}
+                    onMarkerClick={handleMarkerClick}
+                    hideLabels={popupOpen}
+                    onCameraReady={setCameraControls}
+                    onPointCloudReady={setSimulatorPointCloud}
+                />
+                <Box component="aside" sx={{
+                    position: { xs: 'static', md: 'absolute' },
+                    top: { md: 0 },
+                    right: { md: 0 },
+                    zIndex: 999,
+                    width: { xs: '100%', md: 260 },
+                    maxHeight: { md: '100%' },
+                    bgcolor: 'transparent',
+                    p: 2,
+                    overflowY: 'auto',
+                }}>
+                    <Typography sx={{ fontWeight: 500, fontSize: 15 }}>{analysisMode ? `${analysisMode === 'locator' ? 'Plant locator' : analysisMode === 'diseases' ? 'Plant diseases' : 'Plant risk'} insights` : 'Field health'}</Typography>
+                    <Typography sx={{ color: 'text.secondary', fontSize: 11, mb: 2 }}>{analysisMode ? `${analysisSummary.total} plants modeled across ${analysisSummary.rows} rows` : 'Compared with the previous flight'}</Typography>
+                    {analysisMode ? <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1.25 }}>
+                        <Typography sx={{ color: 'text.secondary', fontSize: 10, mb: 0.8 }}>Visible classification</Typography>
+                        {analysisLabels.map((item) => {
+                            const count = analysisSummary[item.key] || 0;
+                            const percentage = analysisSummary.total ? Math.round((count / analysisSummary.total) * 100) : 0;
+                            return <Box key={item.key} sx={{ display: 'grid', gridTemplateColumns: '10px 1fr auto', alignItems: 'center', gap: 0.8, py: 0.75 }}>
+                                <Box sx={{ width: 9, height: 9, bgcolor: item.color }} />
+                                <Typography sx={{ fontSize: 11 }}>{item.label}</Typography>
+                                <Typography sx={{ fontSize: 11, fontWeight: 500 }}>{count} · {percentage}%</Typography>
+                            </Box>;
+                        })}
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1, pt: 1.2, borderTop: 1, borderColor: 'divider' }}>
+                            <Typography sx={{ color: 'text.secondary', fontSize: 11 }}>Detected plants</Typography>
+                            <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{analysisSummary.total}</Typography>
+                        </Box>
+                    </Box> : <>
+                        <Box sx={{ py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}><Typography sx={{ color: 'text.secondary', fontSize: 11 }}>Healthy canopy</Typography><Typography sx={{ fontWeight: 500, fontSize: 14 }}>{kpiData?.healthiness.value ?? 0}%</Typography></Box>
+                            <LinearProgress variant="determinate" value={kpiData?.healthiness.value ?? 0} sx={{ height: 5, borderRadius: 0, bgcolor: 'action.hover' }} />
+                        </Box>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', py: 1.5, borderTop: 1, borderColor: 'divider' }}><Typography sx={{ color: 'text.secondary', fontSize: 11 }}>Disease risk</Typography><Typography sx={{ fontWeight: 500, fontSize: 14, color: 'warning.main' }}>{kpiData?.riskDisease.value ?? 0}%</Typography></Box>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', py: 1.5, borderTop: 1, borderColor: 'divider' }}><Typography sx={{ color: 'text.secondary', fontSize: 11 }}>Detected issues</Typography><Typography sx={{ fontWeight: 500, fontSize: 14 }}>{kpiData?.diseases.value ?? 0}</Typography></Box>
+                    </>}
+                    <Button fullWidth variant="contained" endIcon={<ArrowForward />} onClick={() => navigate('/insights')} sx={{ mt: 1.25, mb: 2, py: 0.9, fontSize: 12, borderRadius: 0 }}>Review insights</Button>
+                    {showSimulator
+                        ? <SimulatorPanel pointCloud={simulatorPointCloud} darkMode={darkMode} />
+                        : showPathGenerator
+                            ? <PathGeneratorPanel pointCloud={simulatorPointCloud} darkMode={darkMode} />
+                            : showTrace
+                                ? <TracePanel pointCloud={simulatorPointCloud} darkMode={darkMode} />
+                                : <CameraControlPanel embedded darkMode={darkMode} cameraControls={cameraControls} />}
+                </Box>
+            </Box>
+
+            <LeafCardPopup
+                open={popupOpen}
+                onClose={handleClosePopup}
+                markerName={selectedMarker?.name}
+                selectedDate={dateChange}
+                darkMode={darkMode}
+            />
+        </PageLayout>
     );
 }

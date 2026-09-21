@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import Box from '@mui/material/Box';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -20,7 +21,7 @@ function createData(name, selected = false ) {
   return { name, selected };
 }
 
-export default function BasicTable({ setSelectedImageId }) {
+export default function BasicTable({ setSelectedImageId, darkMode = false }) {
 
   const [rows, setRows] = useState([]);
   const navigate = useNavigate();
@@ -66,18 +67,33 @@ export default function BasicTable({ setSelectedImageId }) {
 
 
   return (
-    <TableContainer component={Paper} sx={{ 
+    <TableContainer 
+      component={Box} 
+      sx={{ 
         maxHeight: 300,
         overflowY: 'auto',
         overflowX: 'hidden',
-        '&::-webkit-scrollbar': {width: '5px'},
-        '&::-webkit-scrollbar-track': {backgroundColor: 'rgba(0,0,0,0.1)'},
-        '&::-webkit-scrollbar-thumb': {backgroundColor: 'rgba(200,200,200,1)'},
-     }}>
+        '&::-webkit-scrollbar': {width: '4px'},
+        '&::-webkit-scrollbar-track': {backgroundColor: 'transparent'},
+        '&::-webkit-scrollbar-thumb': {
+          backgroundColor: darkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)',
+          borderRadius: '2px'
+        },
+     }}
+    >
       <Table sx={{ minWidth: 200 }} aria-label="simple table" stickyHeader>
         <TableHead>
           <TableRow>
-            <TableCell sx={{fontFamily: 'Manrope, sans-serif', fontWeight: 400}}>Dates</TableCell>
+            <TableCell sx={{
+              fontFamily: 'Manrope, sans-serif', 
+              fontWeight: 400,
+              fontSize: 13,
+              color: darkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(0, 0, 0, 0.6)',
+              borderBottom: darkMode ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(0, 0, 0, 0.08)',
+              py: 1.5
+            }}>
+              Dates
+            </TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -86,19 +102,32 @@ export default function BasicTable({ setSelectedImageId }) {
               key={row.name}
               onClick={() => handleRowClick(index, row.name)}
               sx={{
-                '&:last-child td, &:last-child th': { border: 0 },
                 cursor: 'pointer',
-                backgroundColor: row.selected ? 'rgba(0, 0, 255, 0.2)' : 'inherit',
+                backgroundColor: row.selected 
+                  ? (darkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)')
+                  : 'transparent',
+                '&:hover': {
+                  backgroundColor: darkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.02)'
+                },
+                transition: 'background-color 0.2s ease'
               }}
             >
-              <TableCell component="th" scope="row" sx={{ fontFamily: 'Manrope, sans-serif', fontWeight: 200 }}>
+              <TableCell 
+                component="th" 
+                scope="row" 
+                sx={{ 
+                  fontFamily: 'Manrope, sans-serif', 
+                  fontWeight: 300,
+                  fontSize: 13,
+                  color: darkMode ? 'rgba(255, 255, 255, 0.9)' : 'rgba(0, 0, 0, 0.85)',
+                  borderBottom: darkMode ? '1px solid rgba(255, 255, 255, 0.05)' : '1px solid rgba(0, 0, 0, 0.05)',
+                  py: 1.5
+                }}
+              >
                 {row.name}
               </TableCell>
-              
             </TableRow>
-            
           ))}
-
         </TableBody>
       </Table>
     </TableContainer>
