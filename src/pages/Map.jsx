@@ -8,6 +8,7 @@ import LeafCardPopup from '../components/LeafCardPopup';
 import PageLayout from '../components/PageLayout';
 import { getKPIData } from '../utils/kpiUtils';
 import { ArrowForward } from '@mui/icons-material';
+import { LAYER_TYPES, getTileId, fetchAvailableTilesets } from '../services/tiles';
 
 export default function Map() {
     useEffect(() => { document.title = 'ICAERUS · Map'; }, []);
@@ -26,16 +27,34 @@ export default function Map() {
     const selectedType = useStore(state => state.value);
     const kpiData = getKPIData(dateChange);
 
+    // Tilesets the tile server actually has; null until loaded (or if the
+    // list can't be fetched), in which case every layer stays enabled.
+    const [availableTilesets, setAvailableTilesets] = useState(null);
+    useEffect(() => {
+        let cancelled = false;
+        fetchAvailableTilesets().then((ids) => { if (!cancelled) setAvailableTilesets(ids); });
+        return () => { cancelled = true; };
+    }, []);
+
+    const isLayerAvailable = useCallback(
+        (type) => !availableTilesets || !dateChange || availableTilesets.has(getTileId(dateChange, type)),
+        [availableTilesets, dateChange],
+    );
+
     useEffect(() => {
         if (dateChange && selectedType) {
-            const formattedDate = dateChange.replaceAll('-', '').slice(2);
-            let tileId = `CROPPED_ORTHOMOSAIC_${formattedDate}`;
-            if (selectedType === 'NDVI' || selectedType === 'NIR') {
-                tileId += `_${selectedType}`;
-            }
-            setSelectedImageId(tileId);
+            setSelectedImageId(getTileId(dateChange, selectedType));
         }
     }, [dateChange, selectedType]);
+
+    // If the selected layer has no imagery for this flight, switch to the
+    // first layer that does, instead of showing an empty map.
+    useEffect(() => {
+        if (!availableTilesets || !dateChange || !selectedType) return;
+        if (isLayerAvailable(selectedType)) return;
+        const fallback = LAYER_TYPES.find(isLayerAvailable);
+        if (fallback) navigate(`/orthomosaic/${dateChange}-${fallback}`, { replace: true });
+    }, [availableTilesets, dateChange, selectedType, isLayerAvailable, navigate]);
 
     useEffect(() => {
         if (dateType) {
@@ -82,8 +101,20 @@ export default function Map() {
             }}>
                 <Box><Typography sx={{ fontWeight: 500, fontSize: 16 }}>Canyelles Vineyard</Typography><Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Flight overview · leaves and sensors</Typography></Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, ml: { sm: 'auto' }, flexWrap: 'wrap' }}>
-                    <ToggleButtonGroup size="small" exclusive value={selectedType} onChange={handleTypeChange} aria-label="Imagery layer" sx={{ bgcolor: 'action.hover', p: 0.5, borderRadius: 0, '& .MuiToggleButton-root': { border: 0, borderRadius: '0 !important', px: 1.5, py: 0.6, color: 'text.secondary', '&.Mui-selected': { bgcolor: 'background.paper', color: 'text.primary', boxShadow: 1 } } }}>
-                        <ToggleButton value="RGB">RGB</ToggleButton><ToggleButton value="NDVI">NDVI</ToggleButton><ToggleButton value="NIR">NIR</ToggleButton>
+                    <ToggleButtonGroup size="small" exclusive value={selectedType} onChange={handleTypeChange} aria-label="Imagery layer" sx={{ bgcolor: 'action.hover', p: 0.5, borderRadius: 0, '& .MuiToggleButton-root': { border: 0, borderRadius: '0 !important', px: 1.5, py: 0.6, color: 'text.secondary', '&.Mui-selected': { bgcolor: 'background.paper', color: 'text.primary', boxShadow: 1 }, '&.Mui-disabled': { color: 'text.disabled', opacity: 0.45 } } }}>
+                        {LAYER_TYPES.map((type) => {
+                            const available = isLayerAvailable(type);
+                            return (
+                                <ToggleButton
+                                    key={type}
+                                    value={type}
+                                    disabled={!available}
+                                    aria-label={available ? type : `${type} (no imagery for this flight)`}
+                                >
+                                    {type}
+                                </ToggleButton>
+                            );
+                        })}
                     </ToggleButtonGroup>
                     <DateSelector darkMode={darkMode} setSelectedImageId={setSelectedImageId} />
                 </Box>
