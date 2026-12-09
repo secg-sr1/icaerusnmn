@@ -155,13 +155,31 @@ const MapWithTiles = ({ tileId, darkMode, onMarkerClick }) => {
 
         lastAppliedStyleUrlRef.current = initialStyleUrl;
 
-        const map = new mapboxgl.Map({
-            container: mapContainer.current,
-            style: initialStyleUrl,
-            center: [1.7130175, 41.2885476],
-            zoom: 17.8,
-            bearing: -10,
-        });
+        // Mapbox throws synchronously from the constructor (e.g. missing access
+        // token, no WebGL). Uncaught, that unmounts the whole React tree and the
+        // page goes blank — surface it in the error banner instead.
+        if (!mapboxgl.accessToken) {
+            console.error('VITE_MAPBOX_TOKEN is not set; the map cannot load.');
+            setLoadError('Map unavailable: Mapbox access token is not configured.');
+            setLoading(false);
+            return;
+        }
+
+        let map;
+        try {
+            map = new mapboxgl.Map({
+                container: mapContainer.current,
+                style: initialStyleUrl,
+                center: [1.7130175, 41.2885476],
+                zoom: 17.8,
+                bearing: -10,
+            });
+        } catch (err) {
+            console.error('Failed to initialise Mapbox:', err);
+            setLoadError(`Map unavailable: ${err?.message || 'failed to initialise.'}`);
+            setLoading(false);
+            return;
+        }
         mapRef.current = map;
 
         map.on('error', e => {
